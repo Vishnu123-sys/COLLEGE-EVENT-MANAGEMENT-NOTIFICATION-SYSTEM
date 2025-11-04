@@ -1,0 +1,143 @@
+
+import tkinter as tk
+from tkinter import ttk, messagebox, scrolledtext
+import sqlite3
+from datetime import datetime
+
+class CollegeEventSystem:
+    def __init__(self, root):
+        self.root = root
+        self.root.title("College Event Management & Notification System")
+        self.root.geometry("900x600")
+        self.root.configure(bg="#f0f0f0")
+        
+        # Initialize database
+        self.init_database()
+        
+        # Create main notebook (tabs)
+        self.notebook = ttk.Notebook(root)
+        self.notebook.pack(fill='both', expand=True, padx=10, pady=10)
+        
+        # Create tabs
+        self.create_admin_tab()
+        self.create_student_tab()
+        self.create_view_events_tab()
+        
+    def init_database(self):
+        """Initialize SQLite database"""
+        self.conn = sqlite3.connect('college_events.db')
+        self.cursor = self.conn.cursor()
+        
+        # Create Events table
+        self.cursor.execute('''
+            CREATE TABLE IF NOT EXISTS events (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                date TEXT NOT NULL,
+                time TEXT NOT NULL,
+                venue TEXT NOT NULL,
+                description TEXT,
+                organizer TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        ''')
+        
+        # Create Registrations table
+        self.cursor.execute('''
+            CREATE TABLE IF NOT EXISTS registrations (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                event_id INTEGER,
+                student_name TEXT NOT NULL,
+                student_email TEXT NOT NULL,
+                student_phone TEXT,
+                registration_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (event_id) REFERENCES events (id)
+            )
+        ''')
+        
+        self.conn.commit()
+    
+    def create_admin_tab(self):
+        """Admin panel for managing events"""
+        admin_frame = ttk.Frame(self.notebook)
+        self.notebook.add(admin_frame, text="📋 Manage Events (Admin)")
+        
+        title = tk.Label(admin_frame, text="Event Management", 
+                        font=("Arial", 16, "bold"), bg="#4CAF50", fg="white")
+        title.pack(fill='x', pady=10)
+        
+        form_frame = tk.Frame(admin_frame, bg="white", relief="ridge", bd=2)
+        form_frame.pack(padx=20, pady=10, fill='x')
+        
+        tk.Label(form_frame, text="Event Name:", font=("Arial", 10)).grid(row=0, column=0, sticky='w', padx=10, pady=5)
+        self.event_name = tk.Entry(form_frame, width=40, font=("Arial", 10))
+        self.event_name.grid(row=0, column=1, padx=10, pady=5)
+        
+        tk.Label(form_frame, text="Date (YYYY-MM-DD):", font=("Arial", 10)).grid(row=1, column=0, sticky='w', padx=10, pady=5)
+        self.event_date = tk.Entry(form_frame, width=40, font=("Arial", 10))
+        self.event_date.grid(row=1, column=1, padx=10, pady=5)
+        
+        tk.Label(form_frame, text="Time (HH:MM):", font=("Arial", 10)).grid(row=2, column=0, sticky='w', padx=10, pady=5)
+        self.event_time = tk.Entry(form_frame, width=40, font=("Arial", 10))
+        self.event_time.grid(row=2, column=1, padx=10, pady=5)
+        
+        tk.Label(form_frame, text="Venue:", font=("Arial", 10)).grid(row=3, column=0, sticky='w', padx=10, pady=5)
+        self.event_venue = tk.Entry(form_frame, width=40, font=("Arial", 10))
+        self.event_venue.grid(row=3, column=1, padx=10, pady=5)
+        
+        tk.Label(form_frame, text="Organizer:", font=("Arial", 10)).grid(row=4, column=0, sticky='w', padx=10, pady=5)
+        self.event_organizer = tk.Entry(form_frame, width=40, font=("Arial", 10))
+        self.event_organizer.grid(row=4, column=1, padx=10, pady=5)
+        
+        tk.Label(form_frame, text="Description:", font=("Arial", 10)).grid(row=5, column=0, sticky='w', padx=10, pady=5)
+        self.event_desc = scrolledtext.ScrolledText(form_frame, width=30, height=4, font=("Arial", 10))
+        self.event_desc.grid(row=5, column=1, padx=10, pady=5)
+        
+        button_frame = tk.Frame(admin_frame, bg="#f0f0f0")
+        button_frame.pack(pady=10)
+        
+        tk.Button(button_frame, text="Add Event", bg="#4CAF50", fg="white", 
+                 font=("Arial", 10, "bold"), command=self.add_event, width=15).pack(side='left', padx=5)
+        tk.Button(button_frame, text="Clear Fields", bg="#FF9800", fg="white", 
+                 font=("Arial", 10, "bold"), command=self.clear_fields, width=15).pack(side='left', padx=5)
+        tk.Button(button_frame, text="Delete Selected", bg="#f44336", fg="white", 
+                 font=("Arial", 10, "bold"), command=self.delete_event, width=15).pack(side='left', padx=5)
+        
+        list_frame = tk.Frame(admin_frame)
+        list_frame.pack(padx=20, pady=10, fill='both', expand=True)
+        
+        tk.Label(list_frame, text="Existing Events:", font=("Arial", 12, "bold")).pack(anchor='w')
+        
+        self.admin_tree = ttk.Treeview(list_frame, columns=("ID", "Name", "Date", "Time", "Venue"), 
+                                       show='headings', height=8)
+        self.admin_tree.heading("ID", text="ID")
+        self.admin_tree.heading("Name", text="Event Name")
+        self.admin_tree.heading("Date", text="Date")
+        self.admin_tree.heading("Time", text="Time")
+        self.admin_tree.heading("Venue", text="Venue")
+        
+        self.admin_tree.column("ID", width=50)
+        self.admin_tree.column("Name", width=200)
+        self.admin_tree.column("Date", width=100)
+        self.admin_tree.column("Time", width=80)
+        self.admin_tree.column("Venue", width=150)
+        
+        scrollbar = ttk.Scrollbar(list_frame, orient="vertical", command=self.admin_tree.yview)
+        self.admin_tree.configure(yscrollcommand=scrollbar.set)
+        
+        self.admin_tree.pack(side='left', fill='both', expand=True)
+        scrollbar.pack(side='right', fill='y')
+        
+        self.refresh_admin_list()
+
+    def __del__(self):
+        if hasattr(self, 'conn'):
+            self.conn.close()
+
+if __name__ == "__main__":
+    root = tk.Tk()
+    app = CollegeEventSystem(root)
+    root.mainloop()
+
+
+
